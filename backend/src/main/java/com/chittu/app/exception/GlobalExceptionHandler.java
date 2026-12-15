@@ -97,10 +97,12 @@ public class GlobalExceptionHandler {
             readable = "Phone number must begin with a valid country code (e.g., +919876543210)";
         } else if (sqlDetail.contains("chk_members_preferred_language")) {
             readable = "Preferred language must be either EN or TA";
+        } else if (sqlDetail.contains("chk_members_chittu_count")) {
+            readable = "Chittu count must be between 1 and 20";
         } else if (sqlDetail.contains("uk_payments_member_week")) {
             readable = "This member has already paid for that week";
         } else if (sqlDetail.contains("chk_payments_week_number")) {
-            readable = "Week number must be between 1 and 52";
+            readable = "Week number must be between 1 and 104";
         } else if (sqlDetail.contains("chk_payments_amount")) {
             readable = "Amount must be greater than 0";
         } else if (sqlDetail.contains("chk_member_loans_principal")) {

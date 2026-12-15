@@ -17,12 +17,16 @@ backend/src/main/resources/application-prod.properties
 .vscode/*
 !frontend/.vscode/extensions.json
 
-# Maven / Java build output
+# Maven / Java build output & bundled static frontend
 backend/target/
+backend/src/main/resources/static/
 *.class
 *.jar
 *.war
 *.log
+
+# Local database backups (contain live member data — never push to GitHub)
+backups/
 
 # Node / Vite frontend
 frontend/node_modules/

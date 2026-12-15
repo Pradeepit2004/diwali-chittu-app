@@ -76,6 +76,7 @@ Progress:
 - Enhancements (Loans & Settings): Up-to-date & 2-date close-date interest calculator, strict interest cap, non-negative Cash in Hand guard, Settle & Close flow, dynamic target via Chittu Settings (`/api/settings`, `SettingsPage`, `migration_004`, `migration_005`) — Completed
 - WhatsApp Reminders (Option 1): 1-Tap WhatsApp click-to-chat (`wa.me`) using existing WhatsApp in member's preferred EN/TA language + `notification_logs` history (`/api/reminders`, `RemindersPage`, integrated in Dashboard, Week Pending, and Loans) — Completed
 - Multi-Chittu Support per Member: `chittu_count` (1–20 per member, `migration_006`) — auto-multiplies weekly payment, dynamic target (`activeChittus × weeklyAmount × totalWeeks`), pending calculations, capacity limit, and combined WhatsApp reminder — Completed
+- Stage 16: Final polish, single-server production build (Spring Boot serving React + SPA fallback on port 8080), Android PWA manifest & icons, Windows firewall helper, and UTF-8 MySQL backup/restore scripts — Completed
 
-Remaining roadmap (one stage at a time):
-- Stage 16: Final polish, production build, and running the app for daily use (single server, phone access, backups)
+Remaining roadmap:
+- All stages (0–16) completed! Optional future enhancement: automated cloud WhatsApp Business API scheduler if the client requests it later.

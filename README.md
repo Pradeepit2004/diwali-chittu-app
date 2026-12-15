@@ -26,10 +26,26 @@ Run `database/schema.sql` in MySQL Workbench to create the `diwali_chittu` datab
 2. Fill in your MySQL password, a strong `app.jwt.secret`, and your desired `app.admin.password`.
 3. Import `backend/` as an Existing Maven Project in Eclipse (Java 17) and run `ChittuApplication`.
 
-### 3. Frontend (React + Vite)
+### 3. Frontend (Development Mode)
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
 Open `http://localhost:5173` (or your LAN IP on mobile when both devices are on the same Wi-Fi).
+
+### 4. Daily Production Mode (Single Server on Port 8080 + Android Home Screen + Backups)
+```powershell
+# 1. Build React into Spring Boot and package the single runnable JAR
+.\scripts\build-production.ps1
+
+# 2. (Once, in Admin PowerShell) Allow Android phone access on local Wi-Fi
+.\scripts\allow-phone-firewall.ps1
+
+# 3. Start the single server (serves both UI and API on port 8080)
+.\scripts\start-chittu.ps1
+
+# 4. Take a weekly UTF-8 MySQL backup (saved in backups/)
+.\scripts\backup-database.ps1
+```
+On Android Chrome, open `http://<your-pc-ip>:8080`, tap **⋮ → Add to Home screen**, and launch **Diwali Chittu** like a native app.
