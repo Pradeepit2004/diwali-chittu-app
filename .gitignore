@@ -1,0 +1,38 @@
+# Secrets & local configuration (NEVER commit real passwords or JWT secrets)
+backend/src/main/resources/application.properties
+backend/src/main/resources/application-local.properties
+backend/src/main/resources/application-prod.properties
+.env
+.env.*
+*.local
+
+# Eclipse workspace & IDE metadata
+.metadata/
+**/.settings/
+**/.classpath
+**/.project
+**/.factorypath
+.idea/
+*.iml
+.vscode/*
+!frontend/.vscode/extensions.json
+
+# Maven / Java build output
+backend/target/
+*.class
+*.jar
+*.war
+*.log
+
+# Node / Vite frontend
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

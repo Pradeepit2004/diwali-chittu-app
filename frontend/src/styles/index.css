@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+/* Diwali theme: deep maroon/purple with gold and orange accents on a light cream background.
+   Each colour below becomes a Tailwind class, e.g. bg-maroon-800, text-gold-400, bg-cream-50. */
+@theme {
+  /* English glyphs come from Noto Sans, Tamil glyphs fall through to Noto Sans Tamil */
+  --font-sans: "Noto Sans", "Noto Sans Tamil", ui-sans-serif, system-ui, sans-serif;
+
+  --color-maroon-50: #fdf2f5;
+  --color-maroon-100: #fbe4ea;
+  --color-maroon-200: #f5c2cf;
+  --color-maroon-600: #9b2a4b;
+  --color-maroon-700: #7b1e3a;
+  --color-maroon-800: #64162f;
+  --color-maroon-900: #4a0f23;
+
+  --color-plum-600: #6d3584;
+  --color-plum-700: #5b2a6e;
+  --color-plum-800: #4a1f5c;
+  --color-plum-900: #36163f;
+
+  --color-gold-100: #fdf3d3;
+  --color-gold-200: #fae7a8;
+  --color-gold-300: #f6d77a;
+  --color-gold-400: #f0c14b;
+  --color-gold-500: #d4a017;
+  --color-gold-600: #b8860b;
+
+  --color-saffron-100: #ffedd5;
+  --color-saffron-400: #fb9a3c;
+  --color-saffron-500: #f97316;
+  --color-saffron-600: #ea580c;
+
+  --color-cream-50: #fffdf7;
+  --color-cream-100: #fdf8ec;
+  --color-cream-200: #f8efd9;
+
+  /* Soft card shadow (class: shadow-soft) */
+  --shadow-soft: 0 6px 24px -8px rgb(74 15 35 / 0.18);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply min-h-screen bg-cream-100 font-sans text-maroon-900 antialiased;
+  }
+
+  /* Tamil script is taller than English; give it a little more line height */
+  html[lang="ta"] body {
+    line-height: 1.7;
+  }
+}
