@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS members (
     preferred_language VARCHAR(2)   NOT NULL DEFAULT 'EN',
     chittu_count       INT          NOT NULL DEFAULT 1,
     address            VARCHAR(255) NULL,
-    join_date          DATE         NOT NULL DEFAULT (CURRENT_DATE),
+    join_date          DATE         NOT NULL,
     status             VARCHAR(20)  NOT NULL DEFAULT 'ACTIVE',
     created_by         BIGINT       NULL,
     created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
