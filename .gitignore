@@ -1,7 +1,6 @@
 # Secrets & local configuration (NEVER commit real passwords or JWT secrets)
 backend/src/main/resources/application.properties
 backend/src/main/resources/application-local.properties
-backend/src/main/resources/application-prod.properties
 .env
 .env.*
 *.local
