@@ -146,14 +146,23 @@ function WeekView({ base, params, updateParams }) {
 
   const rows = useMemo(() => {
     const byMember = new Map((payments ?? []).map((p) => [p.memberId, p]))
+    const baseWeekly = Number(summary.weeklyAmount) || 0
     // Active members, plus any inactive member who still has a payment for this week
     return members
       .filter((m) => m.active || byMember.has(m.id))
-      .map((m) => ({ member: m, payment: byMember.get(m.id) || null }))
-  }, [members, payments])
+      .map((m) => {
+        const payment = byMember.get(m.id) || null
+        const expected = (m.chittuCount || 1) * baseWeekly
+        const paidAmount = payment ? Number(payment.amount) : 0
+        const fullyPaid = Boolean(payment) && paidAmount >= expected
+        const partial = Boolean(payment) && paidAmount < expected
+        const dueAmount = Math.max(0, expected - paidAmount)
+        return { member: m, payment, expected, fullyPaid, partial, dueAmount }
+      })
+  }, [members, payments, summary.weeklyAmount])
 
-  const paidRows = rows.filter((r) => r.payment)
-  const pendingRows = rows.filter((r) => !r.payment)
+  const paidRows = rows.filter((r) => r.fullyPaid)
+  const pendingRows = rows.filter((r) => !r.fullyPaid)
   const visible = filter === 'paid' ? paidRows : filter === 'pending' ? pendingRows : rows
   const collected = (payments ?? []).reduce((sum, p) => sum + Number(p.amount), 0)
 
@@ -244,8 +253,8 @@ function WeekView({ base, params, updateParams }) {
             <>
               <p className="mb-2 text-xs text-maroon-700/65">{t('payments.tapToRecord')}</p>
               <ul className="divide-y divide-cream-200">
-                {visible.map(({ member, payment }) => {
-                  // Paid -> edit that payment; pending -> record it for this member and week
+                {visible.map(({ member, payment, expected, fullyPaid, partial, dueAmount }) => {
+                  // Paid or partial -> edit that payment; unpaid -> record it for this member and week
                   const to = payment
                     ? `/payments/${payment.id}/edit`
                     : `/payments/new?memberId=${member.id}&week=${week}`
@@ -263,17 +272,20 @@ function WeekView({ base, params, updateParams }) {
                           </div>
                           <p className="text-xs text-maroon-700/70">
                             {member.memberCode}
-                            {payment
-                              ? ` · ${formatRupees(payment.amount)} · ${t(`payments.mode${payment.paymentMode}`)}`
-                              : (member.chittuCount || 1) > 1
-                                ? ` · ${t('members.weeklyAmountShort', {
-                                    amount: formatMoney(member.chittuCount * Number(summary.weeklyAmount)),
-                                  })}`
-                                : ''}
+                            {partial
+                              ? ` · ${t('payments.partialBalance', {
+                                  paid: formatMoney(payment.amount),
+                                  due: formatMoney(dueAmount),
+                                })}`
+                              : payment
+                                ? ` · ${formatRupees(payment.amount)} · ${t(`payments.mode${payment.paymentMode}`)}`
+                                : (member.chittuCount || 1) > 1
+                                  ? ` · ${t('members.weeklyAmountShort', { amount: formatMoney(expected) })}`
+                                  : ''}
                             {!member.active && ` · ${t('payments.inactiveTag')}`}
                           </p>
                         </div>
-                        <StatusBadge paid={Boolean(payment)} />
+                        <StatusBadge paid={fullyPaid} partial={partial} />
                       </Link>
                     </li>
                   )

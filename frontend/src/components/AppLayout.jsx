@@ -77,11 +77,25 @@ export default function AppLayout() {
             <button
               type="button"
               onClick={() => logout()}
-              className="min-h-10 rounded-full border border-gold-300/60 px-3 text-sm font-semibold text-gold-200 hover:bg-white/10"
+              className="flex min-h-10 min-w-10 items-center justify-center rounded-full border border-gold-300/60 px-2.5 text-sm font-semibold text-gold-200 hover:bg-white/10 sm:px-3"
               aria-label={t('common.logout')}
               title={t('common.logout')}
             >
-              <span className="sm:hidden">⏻</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4 w-4 sm:hidden"
+                aria-hidden="true"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
               <span className="hidden sm:inline">{t('common.logout')}</span>
             </button>
           </div>

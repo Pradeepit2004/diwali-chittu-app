@@ -33,12 +33,13 @@ export default function DashboardPage() {
   const summary = data?.summary
   const week = summary?.currentWeek ?? 0
 
-  // Mark each active member as paid / pending for the current week
+  // Mark each active member as paid / partial / pending for the current week
   const rows = useMemo(() => {
     const members = data?.members?.members ?? []
     return members.map((member) => ({
       ...member,
       paidThisWeek: week > 0 && member.paidWeeks.includes(week),
+      partialThisWeek: week > 0 && (member.partialWeeks ?? []).includes(week),
     }))
   }, [data, week])
 
@@ -307,7 +308,7 @@ export default function DashboardPage() {
                           : t('dashboard.weeksPendingMany', { count: member.pendingCount })}
                     </p>
                   </div>
-                  <StatusBadge paid={member.paidThisWeek} />
+                  <StatusBadge paid={member.paidThisWeek} partial={member.partialThisWeek} />
                 </li>
               ))}
             </ul>

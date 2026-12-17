@@ -69,6 +69,7 @@ export default function PaymentEditPage() {
   if (!form) return <LoadingScreen />
 
   const { payment, summary, member } = data
+  const expectedWeekly = (member.chittuCount || 1) * Number(summary.weeklyAmount)
   const set = (field) => (value) => {
     setForm((current) => ({ ...current, [field]: value }))
     setErrors((current) => ({ ...current, [field]: undefined }))
@@ -190,6 +191,15 @@ export default function PaymentEditPage() {
               disabled={saving}
               className={inputClass(errors.amount)}
             />
+            {Number(form.amount) < expectedWeekly && (
+              <button
+                type="button"
+                onClick={() => set('amount')(String(expectedWeekly))}
+                className="mt-2 min-h-9 rounded-full bg-gold-100 px-3 text-xs font-semibold text-maroon-900"
+              >
+                ✓ {t('payments.completeFullWeek', { amount: formatMoney(expectedWeekly) })}
+              </button>
+            )}
           </Field>
         </div>
 

@@ -124,6 +124,8 @@ export default function MemberDetailPage() {
   const totalWeeks = summary.totalWeeks
   const dueUpTo = report?.upToWeek ?? summary.currentWeek
   const paidWeeks = new Set(report?.paidWeeks ?? [])
+  const partialWeeks = new Set(report?.partialWeeks ?? [])
+  const hasAnyRecordedWeeks = paidWeeks.size + partialWeeks.size > 0
 
   return (
     <div className="space-y-4">
@@ -248,7 +250,12 @@ export default function MemberDetailPage() {
             </div>
           </div>
           <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label={t('members.weeksPaid')} value={`${report.weeksPaid} / ${totalWeeks}`} accent="text-plum-700" />
+            <StatCard
+              label={t('members.weeksPaid')}
+              value={`${report.weeksPaid} / ${totalWeeks}`}
+              hint={partialWeeks.size > 0 ? t('members.partialCountHint', { count: partialWeeks.size }) : undefined}
+              accent="text-plum-700"
+            />
             <StatCard label={t('members.totalPaid')} value={formatRupees(report.totalPaid)} accent="text-emerald-700" />
             <StatCard
               label={t('members.pendingWeeks')}
@@ -257,16 +264,16 @@ export default function MemberDetailPage() {
             />
             <StatCard
               label={t('members.pendingAmount')}
-              value={formatRupees(report.pendingAmount)}
-              accent={report.pendingCount > 0 ? 'text-saffron-600' : 'text-emerald-700'}
+              value={formatMoney(report.pendingAmount)}
+              accent={Number(report.pendingAmount) > 0 ? 'text-saffron-600' : 'text-emerald-700'}
             />
           </section>
 
-          {/* Week grid: green = paid, orange = due but unpaid, grey = upcoming; optional multi-week delete mode */}
+          {/* Week grid: green = paid, gold = partial, orange = due but unpaid, cream = upcoming */}
           <section className="rounded-2xl bg-white p-5 shadow-soft">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-semibold text-maroon-800">{t('members.weekGrid', { total: totalWeeks })}</h3>
-              {report.weeksPaid > 0 && (
+              {hasAnyRecordedWeeks && (
                 <button
                   type="button"
                   onClick={() => {
@@ -293,17 +300,21 @@ export default function MemberDetailPage() {
             <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-13">
               {Array.from({ length: totalWeeks }, (_, index) => index + 1).map((week) => {
                 const paid = paidWeeks.has(week)
+                const partial = partialWeeks.has(week)
+                const hasPayment = paid || partial
                 const due = week <= dueUpTo
                 const markedForDelete = deleteMode && weeksToDelete.has(week)
                 const style = markedForDelete
                   ? 'bg-maroon-700 text-white ring-2 ring-maroon-900'
                   : paid
                     ? 'bg-emerald-500 text-white'
-                    : due
-                      ? 'bg-saffron-100 text-saffron-600 ring-1 ring-saffron-400'
-                      : 'bg-cream-100 text-maroon-700/50'
+                    : partial
+                      ? 'bg-gold-200 text-maroon-900 ring-2 ring-saffron-500'
+                      : due
+                        ? 'bg-saffron-100 text-saffron-600 ring-1 ring-saffron-400'
+                        : 'bg-cream-100 text-maroon-700/50'
 
-                if (deleteMode && paid) {
+                if (deleteMode && hasPayment) {
                   return (
                     <button
                       key={week}
@@ -344,6 +355,9 @@ export default function MemberDetailPage() {
             <div className="mt-3 flex flex-wrap gap-4 text-xs text-maroon-700/80">
               <span className="flex items-center gap-1">
                 <span className="h-3 w-3 rounded bg-emerald-500" /> {t('members.legendPaid')}
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="h-3 w-3 rounded bg-gold-200 ring-1 ring-saffron-500" /> {t('members.legendPartial')}
               </span>
               <span className="flex items-center gap-1">
                 <span className="h-3 w-3 rounded bg-saffron-100 ring-1 ring-saffron-400" /> {t('members.legendPending')}

@@ -15,9 +15,13 @@ public interface ReportRepository extends Repository<Payment, Long> {
 
     // Lightweight view of one payment row: who paid which week and how much
     interface PaidWeekView {
+        Long getPaymentId();
+
         Long getMemberId();
 
         MemberStatus getMemberStatus();
+
+        Integer getMemberChittuCount();
 
         Integer getWeekNumber();
 
@@ -63,13 +67,27 @@ public interface ReportRepository extends Repository<Payment, Long> {
     long sumChittuCountByStatus(@Param("status") MemberStatus status);
 
     @Query("""
-            SELECT p.member.id AS memberId,
+            SELECT p.id AS paymentId,
+                   p.member.id AS memberId,
                    p.member.status AS memberStatus,
+                   p.member.chittuCount AS memberChittuCount,
                    p.weekNumber AS weekNumber,
                    p.amount AS amount
             FROM Payment p
             """)
     List<PaidWeekView> findAllPaidWeeks();
+
+    @Query("""
+            SELECT p.id AS paymentId,
+                   p.member.id AS memberId,
+                   p.member.status AS memberStatus,
+                   p.member.chittuCount AS memberChittuCount,
+                   p.weekNumber AS weekNumber,
+                   p.amount AS amount
+            FROM Payment p
+            WHERE p.weekNumber = :week
+            """)
+    List<PaidWeekView> findPaidWeeksForWeek(@Param("week") int week);
 
     @Query("SELECT p.member.id FROM Payment p WHERE p.weekNumber = :week")
     List<Long> findMemberIdsPaidForWeek(@Param("week") int week);

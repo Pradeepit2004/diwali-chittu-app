@@ -46,6 +46,7 @@ public final class ReportDtos {
             int weeksPaid,
             BigDecimal totalPaid,
             List<Integer> paidWeeks,
+            List<Integer> partialWeeks,
             List<Integer> pendingWeeks,
             int pendingCount,
             BigDecimal pendingAmount,
@@ -79,7 +80,7 @@ public final class ReportDtos {
             List<WeekReport> weeks) {
     }
 
-    // One unpaid member in GET /api/reports/weeks/{week}/pending
+    // One unpaid or partially-paid member in GET /api/reports/weeks/{week}/pending
     public record PendingMember(
             Long id,
             String memberCode,
@@ -88,7 +89,10 @@ public final class ReportDtos {
             String phoneNumber,
             String preferredLanguage,
             int chittuCount,
-            BigDecimal memberWeeklyAmount) {
+            BigDecimal memberWeeklyAmount,
+            Long paymentId,
+            BigDecimal paidAmount,
+            BigDecimal pendingAmount) {
     }
 
     // GET /api/reports/weeks/{week}/pending

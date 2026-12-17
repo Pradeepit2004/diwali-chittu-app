@@ -6,13 +6,13 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,7 +88,9 @@ public class ReportService {
         BigDecimal collectedSoFar = week == 0
                 ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
                 : money(reportRepository.sumAmountsUpToWeek(week, MemberStatus.ACTIVE));
-        BigDecimal pendingSoFar = atLeastZero(expectedSoFar.subtract(collectedSoFar));
+        BigDecimal pendingSoFar = memberReports(true, null).members().stream()
+                .map(MemberReport::pendingAmount)
+                .reduce(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), BigDecimal::add);
 
         return new SummaryReport(
                 targetAmount,
@@ -126,21 +128,44 @@ public class ReportService {
         for (MemberView m : members) {
             List<PaidWeekView> payments = paidByMember.getOrDefault(m.getId(), List.of());
 
-            Set<Integer> paidWeeks = new TreeSet<>();
-            BigDecimal totalPaid = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-            for (PaidWeekView p : payments) {
-                paidWeeks.add(p.getWeekNumber());
-                totalPaid = totalPaid.add(p.getAmount());
-            }
-
-            List<Integer> pendingWeeks = IntStream.rangeClosed(1, limit)
-                    .filter(w -> !paidWeeks.contains(w))
-                    .boxed()
-                    .toList();
-
             int chittuCount = safeChittuCount(m.getChittuCount());
             BigDecimal memberWeekly = weeklyAmount.multiply(BigDecimal.valueOf(chittuCount))
                     .setScale(2, RoundingMode.HALF_UP);
+
+            Map<Integer, BigDecimal> paidAmountByWeek = new HashMap<>();
+            BigDecimal totalPaid = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            for (PaidWeekView p : payments) {
+                BigDecimal amt = money(p.getAmount());
+                paidAmountByWeek.merge(p.getWeekNumber(), amt, BigDecimal::add);
+                totalPaid = totalPaid.add(amt);
+            }
+
+            Set<Integer> fullyPaidWeeks = new TreeSet<>();
+            Set<Integer> partialWeeks = new TreeSet<>();
+            for (Map.Entry<Integer, BigDecimal> entry : paidAmountByWeek.entrySet()) {
+                if (entry.getValue().compareTo(memberWeekly) >= 0) {
+                    fullyPaidWeeks.add(entry.getKey());
+                } else if (entry.getValue().signum() > 0) {
+                    partialWeeks.add(entry.getKey());
+                }
+            }
+
+            // Pending = any unpaid/partial week in 1..limit PLUS any partial week recorded beyond limit
+            Set<Integer> pendingWeeksSet = new TreeSet<>();
+            for (int w = 1; w <= limit; w++) {
+                if (!fullyPaidWeeks.contains(w)) {
+                    pendingWeeksSet.add(w);
+                }
+            }
+            pendingWeeksSet.addAll(partialWeeks);
+
+            BigDecimal pendingAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            for (int w : pendingWeeksSet) {
+                BigDecimal paidForW = paidAmountByWeek.getOrDefault(w, BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+                pendingAmount = pendingAmount.add(atLeastZero(memberWeekly.subtract(paidForW)));
+            }
+
+            List<Integer> pendingWeeks = List.copyOf(pendingWeeksSet);
 
             rows.add(new MemberReport(
                     m.getId(),
@@ -151,12 +176,13 @@ public class ReportService {
                     m.getStatus().name(),
                     chittuCount,
                     memberWeekly,
-                    paidWeeks.size(),
+                    fullyPaidWeeks.size(),
                     totalPaid,
-                    List.copyOf(paidWeeks),
+                    List.copyOf(fullyPaidWeeks),
+                    List.copyOf(partialWeeks),
                     pendingWeeks,
                     pendingWeeks.size(),
-                    memberWeekly.multiply(BigDecimal.valueOf(pendingWeeks.size())),
+                    pendingAmount,
                     pendingWeeks.isEmpty()));
         }
 
@@ -179,19 +205,25 @@ public class ReportService {
             final int weekNo = w;
             long paidCount = 0;
             BigDecimal collected = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-            Set<Long> activePayers = new HashSet<>();
+            Set<Long> fullyPaidActive = new HashSet<>();
 
             for (PaidWeekView p : payments) {
                 if (p.getWeekNumber() == weekNo) {
-                    paidCount++;
-                    collected = collected.add(p.getAmount());
-                    if (p.getMemberStatus() == MemberStatus.ACTIVE) {
-                        activePayers.add(p.getMemberId());
+                    BigDecimal amt = money(p.getAmount());
+                    collected = collected.add(amt);
+                    BigDecimal expectedForMember = weeklyAmount
+                            .multiply(BigDecimal.valueOf(safeChittuCount(p.getMemberChittuCount())));
+                    boolean fullyPaid = amt.compareTo(expectedForMember) >= 0;
+                    if (fullyPaid) {
+                        paidCount++;
+                        if (p.getMemberStatus() == MemberStatus.ACTIVE) {
+                            fullyPaidActive.add(p.getMemberId());
+                        }
                     }
                 }
             }
 
-            long pending = Math.max(0, activeMembers - activePayers.size());
+            long pending = Math.max(0, activeMembers - fullyPaidActive.size());
             rows.add(new WeekReport(weekNo, weekNo <= week, paidCount, collected, expectedPerWeek, pending));
         }
 
@@ -203,29 +235,38 @@ public class ReportService {
         BigDecimal weeklyAmount = money(s.getWeeklyAmount());
         validateWeek(week, s.getTotalWeeks(), "Week number");
 
-        Set<Long> paidIds = new HashSet<>(reportRepository.findMemberIdsPaidForWeek(week));
+        Map<Long, PaidWeekView> paidByMember = new HashMap<>();
+        for (PaidWeekView p : reportRepository.findPaidWeeksForWeek(week)) {
+            paidByMember.put(p.getMemberId(), p);
+        }
         List<MemberView> activeMembers = reportRepository.findMembersForReport(MemberStatus.ACTIVE);
 
-        List<PendingMember> pending = activeMembers.stream()
-                .filter(m -> !paidIds.contains(m.getId()))
-                .map(m -> {
-                    int count = safeChittuCount(m.getChittuCount());
-                    BigDecimal memberWeekly = weeklyAmount.multiply(BigDecimal.valueOf(count))
-                            .setScale(2, RoundingMode.HALF_UP);
-                    return new PendingMember(
-                            m.getId(),
-                            m.getMemberCode(),
-                            m.getName(),
-                            m.getTamilName(),
-                            m.getPhoneNumber(),
-                            m.getPreferredLanguage().name(),
-                            count,
-                            memberWeekly);
-                })
-                .toList();
+        List<PendingMember> pending = new ArrayList<>();
+        for (MemberView m : activeMembers) {
+            int count = safeChittuCount(m.getChittuCount());
+            BigDecimal memberWeekly = weeklyAmount.multiply(BigDecimal.valueOf(count))
+                    .setScale(2, RoundingMode.HALF_UP);
+            PaidWeekView existing = paidByMember.get(m.getId());
+            BigDecimal paidAmt = existing != null ? money(existing.getAmount()) : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            BigDecimal balance = atLeastZero(memberWeekly.subtract(paidAmt));
+            if (balance.signum() > 0) {
+                pending.add(new PendingMember(
+                        m.getId(),
+                        m.getMemberCode(),
+                        m.getName(),
+                        m.getTamilName(),
+                        m.getPhoneNumber(),
+                        m.getPreferredLanguage().name(),
+                        count,
+                        memberWeekly,
+                        existing != null ? existing.getPaymentId() : null,
+                        paidAmt,
+                        balance));
+            }
+        }
 
         BigDecimal pendingTotal = pending.stream()
-                .map(PendingMember::memberWeeklyAmount)
+                .map(PendingMember::pendingAmount)
                 .reduce(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), BigDecimal::add);
 
         long activePaid = activeMembers.size() - pending.size();

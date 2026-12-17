@@ -116,6 +116,7 @@ export default function WeekPendingPage() {
           <ul className="space-y-2">
             {report.members.map((m) => {
               const rem = reminderByMember.get(m.id)
+              const isPartial = Number(m.paidAmount) > 0 && m.paymentId
               return (
                 <li
                   key={m.id}
@@ -132,7 +133,14 @@ export default function WeekPendingPage() {
                     </div>
                     <p className="text-xs text-maroon-700/70">
                       {m.memberCode} · {m.phoneNumber}
-                      {(m.chittuCount || 1) > 1 && m.memberWeeklyAmount ? ` · ${formatMoney(m.memberWeeklyAmount)}` : ''}
+                      {isPartial
+                        ? ` · ${t('payments.partialBalance', {
+                            paid: formatMoney(m.paidAmount),
+                            due: formatMoney(m.pendingAmount),
+                          })}`
+                        : (m.chittuCount || 1) > 1 && m.memberWeeklyAmount
+                          ? ` · ${formatMoney(m.memberWeeklyAmount)}`
+                          : ''}
                       {rem?.reminded ? ` · ✓ ${t('reminders.remindedBadge')}` : ''}
                     </p>
                   </Link>
@@ -163,10 +171,14 @@ export default function WeekPendingPage() {
                       📞
                     </a>
                     <Link
-                      to={`/payments/new?memberId=${m.id}&week=${week}`}
+                      to={
+                        isPartial
+                          ? `/payments/${m.paymentId}/edit`
+                          : `/payments/new?memberId=${m.id}&week=${week}`
+                      }
                       className="flex h-11 items-center rounded-xl bg-maroon-800 px-3 text-sm font-semibold text-gold-300"
                     >
-                      + {t('reports.record')}
+                      {isPartial ? `✏️ ${t('reports.complete')}` : `+ ${t('reports.record')}`}
                     </Link>
                   </div>
                 </li>
