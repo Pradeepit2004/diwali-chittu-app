@@ -31,6 +31,7 @@ import com.chittu.app.entity.LoanStatus;
 import com.chittu.app.entity.Member;
 import com.chittu.app.entity.MemberLoan;
 import com.chittu.app.entity.PaymentMode;
+import com.chittu.app.entity.PreferredLanguage;
 import com.chittu.app.entity.RepaymentType;
 import com.chittu.app.exception.ConflictException;
 import com.chittu.app.exception.NotFoundException;
@@ -50,6 +51,7 @@ public class LoanService {
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
     private static final BigDecimal ONE_HUNDRED = BigDecimal.valueOf(100);
     private static final BigDecimal THIRTY = BigDecimal.valueOf(30);
+    private static final String PHONE_REGEX = "^\\+[1-9]\\d{7,14}$";
 
     private record PrincipalSlice(LocalDate paymentDate, BigDecimal amount) {
     }
@@ -75,11 +77,23 @@ public class LoanService {
 
     @Transactional
     public LoanResponse createLoan(CreateLoanRequest request) {
-        Member member = memberRepo.findById(request.memberId())
-                .orElseThrow(() -> new NotFoundException("Member not found with id " + request.memberId()));
+        Member member = null;
+        String borrowerName = null;
+        String borrowerNameTa = null;
+        String borrowerPhone = null;
+        PreferredLanguage borrowerLanguage = null;
 
-        if (!member.isActive()) {
-            throw new ConflictException("Loans can only be given to active members");
+        if (request.memberId() != null) {
+            member = memberRepo.findById(request.memberId())
+                    .orElseThrow(() -> new NotFoundException("Member not found with id " + request.memberId()));
+            if (!member.isActive()) {
+                throw new ConflictException("Loans can only be given to active members");
+            }
+        } else {
+            borrowerName = requireBorrowerName(request.borrowerName());
+            borrowerNameTa = blankToNull(request.borrowerTamilName());
+            borrowerPhone = requireBorrowerPhone(request.borrowerPhone());
+            borrowerLanguage = parsePreferredLanguage(request.borrowerLanguage());
         }
 
         LocalDate today = LocalDate.now(IST);
@@ -97,6 +111,10 @@ public class LoanService {
 
         MemberLoan loan = new MemberLoan();
         loan.setMember(member);
+        loan.setBorrowerName(borrowerName);
+        loan.setBorrowerNameTa(borrowerNameTa);
+        loan.setBorrowerPhone(borrowerPhone);
+        loan.setBorrowerLanguage(borrowerLanguage);
         loan.setPrincipalAmount(principal);
         loan.setMonthlyInterestRate(money(request.monthlyInterestRate()));
         loan.setDurationMonths(request.durationMonths());
@@ -147,6 +165,21 @@ public class LoanService {
                         "Loan date cannot be after the earliest repayment date (" + earliestRepayment + ")");
             }
             loan.setLoanDate(request.loanDate());
+        }
+
+        if (loan.getMember() == null) {
+            if (request.borrowerName() != null) {
+                loan.setBorrowerName(requireBorrowerName(request.borrowerName()));
+            }
+            if (request.borrowerTamilName() != null) {
+                loan.setBorrowerNameTa(blankToNull(request.borrowerTamilName()));
+            }
+            if (request.borrowerPhone() != null) {
+                loan.setBorrowerPhone(requireBorrowerPhone(request.borrowerPhone()));
+            }
+            if (request.borrowerLanguage() != null) {
+                loan.setBorrowerLanguage(parsePreferredLanguage(request.borrowerLanguage()));
+            }
         }
 
         loan.setPrincipalAmount(nextPrincipal);
@@ -635,14 +668,25 @@ public class LoanService {
         BigDecimal interestDueUpToDate = atLeastZero(accruedUpToDate.subtract(interestPaid));
         BigDecimal totalPayableUpToDate = money(remaining.add(interestDueUpToDate));
 
+        boolean isChittuMember = m != null;
+        Long memberId = isChittuMember ? m.getId() : null;
+        String memberCode = isChittuMember ? m.getMemberCode() : null;
+        String memberName = isChittuMember ? m.getFullName() : loan.getBorrowerName();
+        String memberTamilName = isChittuMember ? m.getFullNameTa() : loan.getBorrowerNameTa();
+        String memberPhone = isChittuMember ? m.getPhoneNumber() : loan.getBorrowerPhone();
+        String memberLang = isChittuMember
+                ? (m.getPreferredLanguage() != null ? m.getPreferredLanguage().name() : "EN")
+                : (loan.getBorrowerLanguage() != null ? loan.getBorrowerLanguage().name() : "EN");
+
         return new LoanResponse(
                 loan.getId(),
-                m.getId(),
-                m.getMemberCode(),
-                m.getFullName(),
-                m.getFullNameTa(),
-                m.getPhoneNumber(),
-                m.getPreferredLanguage() != null ? m.getPreferredLanguage().name() : "EN",
+                isChittuMember,
+                memberId,
+                memberCode,
+                memberName,
+                memberTamilName,
+                memberPhone,
+                memberLang,
                 principal,
                 money(loan.getMonthlyInterestRate()),
                 duration,
@@ -695,6 +739,37 @@ public class LoanService {
 
     private static BigDecimal atLeastZero(BigDecimal value) {
         return value.signum() < 0 ? ZERO : value.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static String requireBorrowerName(String raw) {
+        String clean = raw == null ? "" : raw.trim();
+        if (clean.length() < 2) {
+            throw new IllegalArgumentException("Borrower name must be at least 2 characters");
+        }
+        return clean;
+    }
+
+    private static String requireBorrowerPhone(String raw) {
+        String clean = raw == null ? "" : raw.trim();
+        if (!clean.matches(PHONE_REGEX)) {
+            throw new IllegalArgumentException(
+                    "Phone number must include country code (for example, +919876543210)");
+        }
+        return clean;
+    }
+
+    private static PreferredLanguage parsePreferredLanguage(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return PreferredLanguage.EN;
+        }
+        String code = raw.trim().toUpperCase(Locale.ROOT);
+        if ("TA".equals(code)) {
+            return PreferredLanguage.TA;
+        }
+        if ("EN".equals(code)) {
+            return PreferredLanguage.EN;
+        }
+        throw new IllegalArgumentException("Preferred language must be EN or TA");
     }
 
     private static String blankToNull(String value) {

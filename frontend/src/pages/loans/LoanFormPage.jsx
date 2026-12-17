@@ -13,8 +13,18 @@ import { loanFieldErrors, loanSaveError } from '../../utils/loanErrors.js'
 
 const AMOUNT_PATTERN = /^\d{1,10}(\.\d{1,2})?$/
 const RATE_PATTERN = /^\d{1,3}(\.\d{1,2})?$/
+const PHONE_PATTERN = /^\+[1-9]\d{7,14}$/
 const QUICK_RATES = ['1', '1.5', '2', '3']
 const QUICK_MONTHS = ['1', '3', '5', '6', '12']
+
+// Removes spaces/dashes; plain 10-digit Indian mobile gets +91 automatically
+function normalisePhone(raw) {
+  const cleaned = String(raw || '').replace(/[\s\-()]/g, '')
+  if (/^[6-9]\d{9}$/.test(cleaned)) {
+    return `+91${cleaned}`
+  }
+  return cleaned
+}
 
 // Adds N calendar months to an ISO yyyy-MM-dd date string for previewing due date
 function addMonthsIso(isoDate, months) {
@@ -39,7 +49,12 @@ export default function LoanFormPage() {
   const [loadState, setLoadState] = useState({ loading: true, error: null })
 
   const [form, setForm] = useState({
+    borrowerType: 'MEMBER', // 'MEMBER' | 'OUTSIDER'
     memberId: params.get('memberId') || '',
+    borrowerName: '',
+    borrowerTamilName: '',
+    borrowerPhone: '+91',
+    borrowerLanguage: lang,
     principalAmount: '',
     monthlyInterestRate: '2',
     durationMonths: '3',
@@ -62,7 +77,12 @@ export default function LoanFormPage() {
           setExistingLoan(loan)
           setAvailableCash(Math.max(0, Number(summary.availableCashInHand) || 0))
           setForm({
-            memberId: String(loan.memberId),
+            borrowerType: loan.chittuMember ? 'MEMBER' : 'OUTSIDER',
+            memberId: loan.memberId ? String(loan.memberId) : '',
+            borrowerName: loan.chittuMember ? '' : loan.memberName || '',
+            borrowerTamilName: loan.chittuMember ? '' : loan.memberTamilName || '',
+            borrowerPhone: loan.chittuMember ? '+91' : loan.memberPhone || '+91',
+            borrowerLanguage: loan.memberPreferredLanguage || 'EN',
             principalAmount: String(Number(loan.principalAmount)),
             monthlyInterestRate: String(Number(loan.monthlyInterestRate)),
             durationMonths: String(loan.durationMonths || 1),
@@ -117,9 +137,17 @@ export default function LoanFormPage() {
   const termTotalPayable = termInterest !== null ? principalNum + termInterest : null
   const dueDateIso = monthsValid && form.loanDate ? addMonthsIso(form.loanDate, monthsNum) : ''
 
+  const isOutsider = form.borrowerType === 'OUTSIDER'
+
   function validate() {
     const next = {}
-    if (!isEdit && !form.memberId) next.memberId = 'loans.validation.memberRequired'
+    if (!isEdit && !isOutsider && !form.memberId) next.memberId = 'loans.validation.memberRequired'
+    if (isOutsider) {
+      if (form.borrowerName.trim().length < 2) next.borrowerName = 'loans.validation.borrowerNameRequired'
+      if (!PHONE_PATTERN.test(normalisePhone(form.borrowerPhone))) {
+        next.borrowerPhone = 'loans.validation.borrowerPhoneInvalid'
+      }
+    }
     if (!principalValid) next.principalAmount = 'loans.validation.principalInvalid'
     else if (principalNum > maxAllowedPrincipal) next.principalAmount = 'loans.errors.noBalance'
     if (!rateValid) next.monthlyInterestRate = 'loans.validation.rateInvalid'
@@ -152,6 +180,14 @@ export default function LoanFormPage() {
     try {
       const saved = isEdit
         ? await updateLoan(id, {
+            ...(isOutsider
+              ? {
+                  borrowerName: form.borrowerName.trim(),
+                  borrowerTamilName: form.borrowerTamilName.trim() || null,
+                  borrowerPhone: normalisePhone(form.borrowerPhone),
+                  borrowerLanguage: form.borrowerLanguage,
+                }
+              : {}),
             principalAmount: principalNum,
             monthlyInterestRate: rateNum,
             durationMonths: monthsNum,
@@ -160,7 +196,11 @@ export default function LoanFormPage() {
             notes: form.notes.trim() || null,
           })
         : await createLoan({
-            memberId: Number(form.memberId),
+            memberId: isOutsider ? null : Number(form.memberId),
+            borrowerName: isOutsider ? form.borrowerName.trim() : null,
+            borrowerTamilName: isOutsider ? form.borrowerTamilName.trim() || null : null,
+            borrowerPhone: isOutsider ? normalisePhone(form.borrowerPhone) : null,
+            borrowerLanguage: isOutsider ? form.borrowerLanguage : null,
             principalAmount: principalNum,
             monthlyInterestRate: rateNum,
             durationMonths: monthsNum,
@@ -220,7 +260,7 @@ export default function LoanFormPage() {
       )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-5 rounded-2xl bg-white p-5 shadow-soft">
-        {isEdit ? (
+        {isEdit && !isOutsider ? (
           <div>
             <p className="text-sm font-semibold text-maroon-800">{t('loans.member')}</p>
             <div className="mt-1 rounded-xl bg-cream-100 px-4 py-3">
@@ -233,22 +273,133 @@ export default function LoanFormPage() {
             </div>
           </div>
         ) : (
-          <Field id="member" label={t('loans.member')} error={errors.memberId ? t(errors.memberId) : ''}>
-            <select
-              id="member"
-              value={form.memberId}
-              onChange={(e) => set('memberId')(e.target.value)}
-              disabled={saving}
-              className={inputClass(errors.memberId)}
-            >
-              <option value="">{t('loans.chooseMember')}</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.memberCode} · {displayName(m, lang)}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <div className="space-y-4">
+            {!isEdit && (
+              <div>
+                <p className="mb-1 text-sm font-semibold text-maroon-800">{t('loans.borrowerType')}</p>
+                <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('loans.borrowerType')}>
+                  {[
+                    { key: 'MEMBER', label: `👥 ${t('loans.borrowerChittu')}` },
+                    { key: 'OUTSIDER', label: `👤 ${t('loans.borrowerOutsider')}` },
+                  ].map(({ key, label }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        set('borrowerType')(key)
+                        setErrors((cur) => ({
+                          ...cur,
+                          memberId: undefined,
+                          borrowerName: undefined,
+                          borrowerPhone: undefined,
+                        }))
+                      }}
+                      aria-pressed={form.borrowerType === key}
+                      className={`min-h-12 rounded-xl border-2 px-2 text-xs font-semibold transition sm:text-sm ${
+                        form.borrowerType === key
+                          ? 'border-gold-400 bg-gold-100 text-maroon-900'
+                          : 'border-cream-200 bg-white text-maroon-700'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {isOutsider ? (
+              <div className="space-y-4 rounded-2xl border border-cream-200 bg-cream-50/70 p-4">
+                <Field
+                  id="borrowerName"
+                  label={t('loans.borrowerName')}
+                  error={errors.borrowerName ? t(errors.borrowerName) : ''}
+                >
+                  <input
+                    id="borrowerName"
+                    type="text"
+                    autoComplete="off"
+                    value={form.borrowerName}
+                    onChange={(e) => set('borrowerName')(e.target.value)}
+                    disabled={saving}
+                    className={inputClass(errors.borrowerName)}
+                  />
+                </Field>
+
+                <Field id="borrowerTamilName" label={t('loans.borrowerTamilName')}>
+                  <input
+                    id="borrowerTamilName"
+                    type="text"
+                    lang="ta"
+                    autoComplete="off"
+                    value={form.borrowerTamilName}
+                    onChange={(e) => set('borrowerTamilName')(e.target.value)}
+                    disabled={saving}
+                    className={inputClass(false)}
+                  />
+                </Field>
+
+                <Field
+                  id="borrowerPhone"
+                  label={t('loans.borrowerPhone')}
+                  hint={t('loans.borrowerPhoneHint')}
+                  error={errors.borrowerPhone ? t(errors.borrowerPhone) : ''}
+                >
+                  <input
+                    id="borrowerPhone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="off"
+                    value={form.borrowerPhone}
+                    onChange={(e) => set('borrowerPhone')(e.target.value)}
+                    disabled={saving}
+                    className={inputClass(errors.borrowerPhone)}
+                  />
+                </Field>
+
+                <div>
+                  <p className="mb-1 text-sm font-semibold text-maroon-800">{t('loans.borrowerLanguage')}</p>
+                  <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('loans.borrowerLanguage')}>
+                    {[
+                      { code: 'EN', label: 'English' },
+                      { code: 'TA', label: 'தமிழ்' },
+                    ].map(({ code, label }) => (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => set('borrowerLanguage')(code)}
+                        aria-pressed={form.borrowerLanguage === code}
+                        className={`min-h-11 rounded-xl border-2 text-sm font-semibold transition ${
+                          form.borrowerLanguage === code
+                            ? 'border-gold-400 bg-gold-100 text-maroon-900'
+                            : 'border-cream-200 bg-white text-maroon-700'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <Field id="member" label={t('loans.member')} error={errors.memberId ? t(errors.memberId) : ''}>
+                <select
+                  id="member"
+                  value={form.memberId}
+                  onChange={(e) => set('memberId')(e.target.value)}
+                  disabled={saving}
+                  className={inputClass(errors.memberId)}
+                >
+                  <option value="">{t('loans.chooseMember')}</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.memberCode} · {displayName(m, lang)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+          </div>
         )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

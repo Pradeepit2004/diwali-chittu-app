@@ -129,9 +129,17 @@ export default function LoansPage() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-maroon-900">{memberDisplay}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="truncate font-semibold text-maroon-900">{memberDisplay}</p>
+                        {!loan.chittuMember && (
+                          <span className="shrink-0 rounded-full bg-plum-100 px-2 py-0.5 text-[11px] font-semibold text-plum-700">
+                            {t('loans.nonChittuBadge')}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-maroon-700/70">
-                        {loan.memberCode} · {formatDate(loan.loanDate, lang)} ·{' '}
+                        {loan.chittuMember ? `${loan.memberCode} · ` : `${loan.memberPhone} · `}
+                        {formatDate(loan.loanDate, lang)} ·{' '}
                         {t('loans.monthsShort', { months: loan.durationMonths })}
                       </p>
                     </div>

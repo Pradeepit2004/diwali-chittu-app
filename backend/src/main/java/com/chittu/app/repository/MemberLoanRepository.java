@@ -16,7 +16,7 @@ public interface MemberLoanRepository extends JpaRepository<MemberLoan, Long> {
 
     @Query("""
             SELECT l FROM MemberLoan l
-            JOIN FETCH l.member
+            LEFT JOIN FETCH l.member m
             JOIN FETCH l.recordedBy
             LEFT JOIN FETCH l.updatedBy
             WHERE l.id = :id
@@ -25,10 +25,10 @@ public interface MemberLoanRepository extends JpaRepository<MemberLoan, Long> {
 
     @Query("""
             SELECT l FROM MemberLoan l
-            JOIN FETCH l.member
+            LEFT JOIN FETCH l.member m
             JOIN FETCH l.recordedBy
             LEFT JOIN FETCH l.updatedBy
-            WHERE (:memberId IS NULL OR l.member.id = :memberId)
+            WHERE (:memberId IS NULL OR m.id = :memberId)
               AND (:status IS NULL OR l.status = :status)
             ORDER BY l.status ASC, l.loanDate DESC, l.id DESC
             """)

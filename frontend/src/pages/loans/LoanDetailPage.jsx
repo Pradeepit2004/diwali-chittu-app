@@ -265,11 +265,20 @@ export default function LoanDetailPage() {
       <section className="rounded-2xl bg-white p-5 shadow-soft">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <Link to={`/members/${loan.memberId}`} className="text-2xl font-bold text-maroon-900 hover:underline">
-              {memberDisplay}
-            </Link>
+            {loan.chittuMember && loan.memberId ? (
+              <Link to={`/members/${loan.memberId}`} className="text-2xl font-bold text-maroon-900 hover:underline">
+                {memberDisplay}
+              </Link>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-2xl font-bold text-maroon-900">{memberDisplay}</span>
+                <span className="rounded-full bg-plum-100 px-2.5 py-0.5 text-xs font-semibold text-plum-700">
+                  {t('loans.nonChittuBadge')}
+                </span>
+              </div>
+            )}
             <p className="mt-1 text-sm text-maroon-700/75">
-              {loan.memberCode} · {loan.memberPhone}
+              {loan.chittuMember ? `${loan.memberCode} · ${loan.memberPhone}` : loan.memberPhone}
             </p>
             <p className="mt-1 text-xs text-maroon-700/70">
               {t('loans.loanDate')}: {formatDate(loan.loanDate, lang)} · {t(`payments.mode${loan.paymentMode}`)} ·{' '}

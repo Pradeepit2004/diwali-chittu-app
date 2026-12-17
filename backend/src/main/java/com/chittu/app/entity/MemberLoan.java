@@ -18,7 +18,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
-// Money lent at monthly simple interest to an active Diwali Chittu member
+// Money lent at monthly simple interest to a Diwali Chittu member OR an outside (non-chittu) borrower
 @Entity
 @Table(name = "member_loans")
 public class MemberLoan {
@@ -27,9 +27,23 @@ public class MemberLoan {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "member_id", nullable = false)
+    // NULL when the loan is given to an outside (non-chittu) borrower
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "member_id", nullable = true)
     private Member member;
+
+    @Column(name = "borrower_name", length = 100)
+    private String borrowerName;
+
+    @Column(name = "borrower_name_ta", length = 100)
+    private String borrowerNameTa;
+
+    @Column(name = "borrower_phone", length = 20)
+    private String borrowerPhone;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "borrower_language", length = 2)
+    private PreferredLanguage borrowerLanguage;
 
     @Column(name = "principal_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal principalAmount;
@@ -111,6 +125,38 @@ public class MemberLoan {
 
     public void setMember(Member member) {
         this.member = member;
+    }
+
+    public String getBorrowerName() {
+        return borrowerName;
+    }
+
+    public void setBorrowerName(String borrowerName) {
+        this.borrowerName = borrowerName;
+    }
+
+    public String getBorrowerNameTa() {
+        return borrowerNameTa;
+    }
+
+    public void setBorrowerNameTa(String borrowerNameTa) {
+        this.borrowerNameTa = borrowerNameTa;
+    }
+
+    public String getBorrowerPhone() {
+        return borrowerPhone;
+    }
+
+    public void setBorrowerPhone(String borrowerPhone) {
+        this.borrowerPhone = borrowerPhone;
+    }
+
+    public PreferredLanguage getBorrowerLanguage() {
+        return borrowerLanguage;
+    }
+
+    public void setBorrowerLanguage(PreferredLanguage borrowerLanguage) {
+        this.borrowerLanguage = borrowerLanguage;
     }
 
     public BigDecimal getPrincipalAmount() {

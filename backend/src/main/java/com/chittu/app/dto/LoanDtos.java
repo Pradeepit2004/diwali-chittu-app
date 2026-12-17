@@ -25,11 +25,22 @@ public final class LoanDtos {
     private LoanDtos() {
     }
 
-    // POST /api/loans
+    // POST /api/loans (either memberId for a Chittu member, OR borrowerName + borrowerPhone for an outside person)
     public record CreateLoanRequest(
-            @NotNull(message = "Member id is required")
             @Positive(message = "Member id must be a positive number")
             Long memberId,
+
+            @Size(max = 100, message = "Borrower name must be at most 100 characters")
+            String borrowerName,
+
+            @Size(max = 100, message = "Tamil name must be at most 100 characters")
+            String borrowerTamilName,
+
+            @Size(max = 20, message = "Phone number must be at most 20 characters")
+            String borrowerPhone,
+
+            @Size(max = 2, message = "Preferred language must be EN or TA")
+            String borrowerLanguage,
 
             @NotNull(message = "Principal amount is required")
             @DecimalMin(value = "0.00", inclusive = false, message = "Principal amount must be greater than 0")
@@ -57,8 +68,20 @@ public final class LoanDtos {
             String notes) {
     }
 
-    // PUT /api/loans/{id} (member cannot be changed; principal cannot go below principal already repaid)
+    // PUT /api/loans/{id} (borrower details editable for outside loans; principal cannot go below principal already repaid)
     public record UpdateLoanRequest(
+            @Size(max = 100, message = "Borrower name must be at most 100 characters")
+            String borrowerName,
+
+            @Size(max = 100, message = "Tamil name must be at most 100 characters")
+            String borrowerTamilName,
+
+            @Size(max = 20, message = "Phone number must be at most 20 characters")
+            String borrowerPhone,
+
+            @Size(max = 2, message = "Preferred language must be EN or TA")
+            String borrowerLanguage,
+
             @NotNull(message = "Principal amount is required")
             @DecimalMin(value = "0.00", inclusive = false, message = "Principal amount must be greater than 0")
             @Digits(integer = 10, fraction = 2, message = "Principal amount can have at most 10 digits and 2 decimals")
@@ -150,6 +173,7 @@ public final class LoanDtos {
     // Loan summary row with both full-term projection and exact up-to-date accrued interest
     public record LoanResponse(
             Long id,
+            boolean chittuMember,
             Long memberId,
             String memberCode,
             String memberName,

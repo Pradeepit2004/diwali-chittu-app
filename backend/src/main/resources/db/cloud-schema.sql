@@ -141,7 +141,11 @@ CREATE TABLE IF NOT EXISTS notification_logs (
 
 CREATE TABLE IF NOT EXISTS member_loans (
     id                    BIGINT         NOT NULL AUTO_INCREMENT,
-    member_id             BIGINT         NOT NULL,
+    member_id             BIGINT         NULL,
+    borrower_name         VARCHAR(100)   NULL,
+    borrower_name_ta      VARCHAR(100)   NULL,
+    borrower_phone        VARCHAR(20)    NULL,
+    borrower_language     VARCHAR(2)     NULL,
     principal_amount      DECIMAL(12, 2) NOT NULL,
     monthly_interest_rate DECIMAL(5, 2)  NOT NULL,
     duration_months       INT            NOT NULL DEFAULT 1,
