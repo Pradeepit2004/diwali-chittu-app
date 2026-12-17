@@ -6,7 +6,7 @@ export function buildWhatsAppUrl(phoneNumber, message) {
   return `https://wa.me/${digits}?text=${encodeURIComponent(message || '')}`
 }
 
-// Build a bilingual (EN / TA) loan balance reminder message in the member's preferred language
+// Model 1: Festive Diwali Style loan reminder in the borrower's preferred language (EN / TA)
 export function buildLoanReminderMessage(loan) {
   const isTamil = loan?.memberPreferredLanguage === 'TA'
   const remaining = formatMoney(loan?.remainingPrincipal)
@@ -17,22 +17,30 @@ export function buildLoanReminderMessage(loan) {
   if (isTamil) {
     const name = loan?.memberTamilName?.trim() ? loan.memberTamilName.trim() : loan?.memberName || ''
     return [
-      `வணக்கம் ${name}, தீபாவளி சிட்டு கடன் நினைவூட்டல்.`,
-      `மீதமுள்ள அசல்: ${remaining}`,
-      `இன்று வரை நிலுவை வட்டி: ${interestDue}`,
-      `இன்று செலுத்த வேண்டிய மொத்தம்: ${totalToday}`,
-      `முடியும் தேதி: ${dueDate}`,
-      'நன்றி!',
+      '🪔 *தீபாவளி சிட்டு — கடன் நினைவூட்டல்* ✨',
+      '',
+      `🙏 வணக்கம் *${name}*,`,
+      '',
+      `💰 மீதமுள்ள அசல்: *${remaining}*`,
+      `📈 இன்று வரை நிலுவை வட்டி: *${interestDue}*`,
+      `⏳ இன்று செலுத்த வேண்டிய மொத்தம்: *${totalToday}*`,
+      `📅 முடியும் தேதி: *${dueDate}*`,
+      '',
+      '🌟 வசதிக்கேற்ப செலுத்துமாறு அன்புடன் கேட்டுக்கொள்கிறோம். நன்றி! 🙏',
     ].join('\n')
   }
 
   return [
-    `Hello ${loan?.memberName || ''}, Diwali Chittu loan reminder.`,
-    `Remaining principal: ${remaining}`,
-    `Interest due today: ${interestDue}`,
-    `Total payable today: ${totalToday}`,
-    `Due date: ${dueDate}`,
-    'Thank you!',
+    '🪔 *Diwali Chittu — Loan Reminder* ✨',
+    '',
+    `🙏 Hello *${loan?.memberName || ''}*,`,
+    '',
+    `💰 Remaining principal: *${remaining}*`,
+    `📈 Interest due today: *${interestDue}*`,
+    `⏳ Total payable today: *${totalToday}*`,
+    `📅 Due date: *${dueDate}*`,
+    '',
+    '🌟 Kindly settle at your convenience. Thank you! 🙏',
   ].join('\n')
 }
 
