@@ -137,6 +137,50 @@ public class PaymentService {
         return PaymentResponse.from(findOrThrow(id));
     }
 
+    // Delete one mistakenly recorded payment (blocks if cash in hand would go negative)
+    @Transactional
+    public void delete(Long id) {
+        Payment payment = findOrThrow(id);
+        BigDecimal availableCash = loanService.getAvailableCashInHand();
+        if (payment.getAmount().compareTo(availableCash) > 0) {
+            throw new ConflictException(
+                    "No balance. Cash in hand (Rs." + availableCash
+                            + ") cannot go negative after deleting this payment");
+        }
+        paymentRepository.delete(payment);
+    }
+
+    // Delete multiple mistakenly recorded weeks for one member in one atomic check
+    @Transactional
+    public int deleteMemberWeeks(Long memberId, List<Integer> weeks) {
+        if (weeks == null || weeks.isEmpty()) {
+            throw new IllegalArgumentException("Select at least one week to delete");
+        }
+        if (!memberRepository.existsById(memberId)) {
+            throw new NotFoundException("Member not found with id " + memberId);
+        }
+
+        List<Payment> targets = paymentRepository.findFilteredWithDetails(memberId, null).stream()
+                .filter(p -> weeks.contains(p.getWeekNumber()))
+                .toList();
+        if (targets.isEmpty()) {
+            throw new NotFoundException("No matching payments found for the selected weeks");
+        }
+
+        BigDecimal totalToRemove = targets.stream()
+                .map(Payment::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal availableCash = loanService.getAvailableCashInHand();
+        if (totalToRemove.compareTo(availableCash) > 0) {
+            throw new ConflictException(
+                    "No balance. Cash in hand (Rs." + availableCash
+                            + ") cannot go negative after deleting these payments");
+        }
+
+        paymentRepository.deleteAll(targets);
+        return targets.size();
+    }
+
     private Payment findOrThrow(Long id) {
         return paymentRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new NotFoundException("Payment not found with id " + id));

@@ -25,3 +25,14 @@ export function createPayment(payment) {
 export function updatePayment(id, payment) {
   return apiRequest(`/payments/${id}`, { method: 'PUT', body: payment })
 }
+
+// DELETE /api/payments/{id}
+export function deletePayment(id) {
+  return apiRequest(`/payments/${id}`, { method: 'DELETE' })
+}
+
+// DELETE /api/payments/member/{memberId}?weeks=5,6,7
+export function deleteMemberWeekPayments(memberId, weeks) {
+  const list = weeks.map((w) => encodeURIComponent(w)).join(',')
+  return apiRequest(`/payments/member/${memberId}?weeks=${list}`, { method: 'DELETE' })
+}

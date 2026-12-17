@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { getMember } from '../../api/members.js'
-import { getPayment, listPayments, updatePayment } from '../../api/payments.js'
+import { deletePayment, getPayment, listPayments, updatePayment } from '../../api/payments.js'
 import { fetchSummary } from '../../api/reports.js'
 import Banner from '../../components/Banner.jsx'
+import ConfirmDialog from '../../components/ConfirmDialog.jsx'
 import ErrorPanel from '../../components/ErrorPanel.jsx'
 import { Field, inputClass } from '../../components/FormField.jsx'
 import LoadingScreen from '../../components/LoadingScreen.jsx'
 import PaymentModeButtons from '../../components/PaymentModeButtons.jsx'
 import { useLanguage } from '../../context/LanguageContext.jsx'
 import { useApiData } from '../../hooks/useApiData.js'
-import { displayName, formatDate, todayIso } from '../../utils/format.js'
+import { displayName, formatDate, formatMoney, todayIso } from '../../utils/format.js'
 import { paymentFieldErrors, paymentSaveError } from '../../utils/paymentErrors.js'
 
 const AMOUNT_PATTERN = /^\d{1,8}(\.\d{1,2})?$/
@@ -34,6 +35,8 @@ export default function PaymentEditPage() {
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   // Fill the form once the payment has loaded
   useEffect(() => {
@@ -107,6 +110,23 @@ export default function PaymentEditPage() {
       setSaving(false)
       setErrors((current) => ({ ...current, ...paymentFieldErrors(err) }))
       setFormError(paymentSaveError(err, t, form.weekNumber))
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
+
+  async function handleDelete() {
+    setDeleting(true)
+    setFormError('')
+    try {
+      await deletePayment(payment.id)
+      navigate(`/payments?week=${payment.weekNumber}`, {
+        replace: true,
+        state: { flash: { key: 'payments.deleted' } },
+      })
+    } catch (err) {
+      setConfirmDelete(false)
+      setDeleting(false)
+      setFormError(paymentSaveError(err, t, payment.weekNumber))
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
   }
@@ -221,13 +241,38 @@ export default function PaymentEditPage() {
           </Link>
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || deleting}
             className="min-h-14 rounded-2xl bg-maroon-800 text-lg font-semibold text-gold-300 shadow-soft active:scale-[0.98] disabled:opacity-70"
           >
             {saving ? t('payments.saving') : t('payments.saveOne')}
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setConfirmDelete(true)}
+          disabled={saving || deleting}
+          className="min-h-12 w-full rounded-2xl border-2 border-maroon-200 bg-maroon-50 font-semibold text-maroon-700 active:scale-[0.99] disabled:opacity-60"
+        >
+          🗑️ {t('payments.delete')}
+        </button>
       </form>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title={t('payments.confirmDeleteTitle', { week: payment.weekNumber })}
+        message={t('payments.confirmDeleteText', {
+          name: displayName(member, lang),
+          week: payment.weekNumber,
+          amount: formatMoney(payment.amount),
+        })}
+        confirmLabel={deleting ? t('payments.deleting') : t('payments.delete')}
+        cancelLabel={t('payments.cancel')}
+        danger
+        busy={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   )
 }

@@ -2,9 +2,11 @@ package com.chittu.app.controller;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -60,5 +62,21 @@ public class PaymentController {
     @GetMapping("/{id}")
     public ResponseEntity<PaymentResponse> viewPayment(@PathVariable Long id) {
         return ResponseEntity.ok(paymentService.get(id));
+    }
+
+    // Delete one mistakenly entered payment (blocks with 409 if cash in hand would go negative)
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deletePayment(@PathVariable Long id) {
+        paymentService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // Delete multiple mistakenly entered weeks for a member (e.g. ?weeks=5,6,7)
+    @DeleteMapping("/member/{memberId}")
+    public ResponseEntity<Map<String, Object>> deleteMemberWeeks(
+            @PathVariable Long memberId,
+            @RequestParam List<Integer> weeks) {
+        int deletedCount = paymentService.deleteMemberWeeks(memberId, weeks);
+        return ResponseEntity.ok(Map.of("deletedCount", deletedCount));
     }
 }

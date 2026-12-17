@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { deactivateMember, getMember, reactivateMember } from '../../api/members.js'
+import { deleteMemberWeekPayments } from '../../api/payments.js'
 import { fetchMemberReports, fetchSummary } from '../../api/reports.js'
 import Banner from '../../components/Banner.jsx'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
@@ -11,6 +12,7 @@ import StatCard from '../../components/StatCard.jsx'
 import { useLanguage } from '../../context/LanguageContext.jsx'
 import { useApiData } from '../../hooks/useApiData.js'
 import { memberSaveError } from '../../utils/memberErrors.js'
+import { paymentSaveError } from '../../utils/paymentErrors.js'
 import { displayName, formatDate, formatMoney, formatRupees } from '../../utils/format.js'
 
 // Member profile + payment summary + week-by-week grid + deactivate / reactivate
@@ -38,6 +40,10 @@ export default function MemberDetailPage() {
   const [actionError, setActionError] = useState('')
   const [confirm, setConfirm] = useState(null) // 'deactivate' | 'reactivate' | null
   const [busy, setBusy] = useState(false)
+  const [deleteMode, setDeleteMode] = useState(false)
+  const [weeksToDelete, setWeeksToDelete] = useState(() => new Set())
+  const [confirmDeleteWeeks, setConfirmDeleteWeeks] = useState(false)
+  const [deletingWeeks, setDeletingWeeks] = useState(false)
 
   // Show "Member saved." once after coming back from the form, then clear it from history
   useEffect(() => {
@@ -65,6 +71,37 @@ export default function MemberDetailPage() {
       setActionError(memberSaveError(err, t))
     } finally {
       setBusy(false)
+    }
+  }
+
+  function toggleWeekForDelete(week) {
+    setWeeksToDelete((current) => {
+      const next = new Set(current)
+      if (next.has(week)) next.delete(week)
+      else next.add(week)
+      return next
+    })
+  }
+
+  async function runDeleteSelectedWeeks() {
+    const list = [...weeksToDelete].sort((a, b) => a - b)
+    if (list.length === 0) return
+    setDeletingWeeks(true)
+    setActionError('')
+    try {
+      const result = await deleteMemberWeekPayments(memberId, list)
+      setConfirmDeleteWeeks(false)
+      setDeleteMode(false)
+      setWeeksToDelete(new Set())
+      setFlash({ key: 'payments.deletedMany', vars: { count: result?.deletedCount ?? list.length } })
+      reload()
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (err) {
+      setConfirmDeleteWeeks(false)
+      setActionError(paymentSaveError(err, t))
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } finally {
+      setDeletingWeeks(false)
     }
   }
 
@@ -103,7 +140,7 @@ export default function MemberDetailPage() {
       </div>
 
       <Banner tone="success" onClose={() => setFlash(null)}>
-        {flash ? t(flash) : ''}
+        {flash ? (typeof flash === 'string' ? t(flash) : t(flash.key, flash.vars)) : ''}
       </Banner>
       <Banner tone="error" onClose={() => setActionError('')}>
         {actionError}
@@ -225,18 +262,62 @@ export default function MemberDetailPage() {
             />
           </section>
 
-          {/* Week grid: green = paid, orange = due but unpaid, grey = upcoming */}
+          {/* Week grid: green = paid, orange = due but unpaid, grey = upcoming; optional multi-week delete mode */}
           <section className="rounded-2xl bg-white p-5 shadow-soft">
-            <h3 className="mb-3 font-semibold text-maroon-800">{t('members.weekGrid', { total: totalWeeks })}</h3>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold text-maroon-800">{t('members.weekGrid', { total: totalWeeks })}</h3>
+              {report.weeksPaid > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteMode((v) => !v)
+                    setWeeksToDelete(new Set())
+                  }}
+                  className={`min-h-9 rounded-full px-3 text-xs font-semibold transition ${
+                    deleteMode
+                      ? 'bg-maroon-800 text-gold-300'
+                      : 'border border-maroon-200 bg-maroon-50 text-maroon-700'
+                  }`}
+                >
+                  {deleteMode ? t('payments.cancelRemove') : `🗑️ ${t('payments.removeWrongWeeks')}`}
+                </button>
+              )}
+            </div>
+
+            {deleteMode && (
+              <p className="mb-3 rounded-xl bg-maroon-50 px-3 py-2 text-xs font-medium text-maroon-800">
+                {t('payments.tapGreenToDelete')}
+              </p>
+            )}
+
             <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-13">
               {Array.from({ length: totalWeeks }, (_, index) => index + 1).map((week) => {
                 const paid = paidWeeks.has(week)
                 const due = week <= dueUpTo
-                const style = paid
-                  ? 'bg-emerald-500 text-white'
-                  : due
-                    ? 'bg-saffron-100 text-saffron-600 ring-1 ring-saffron-400'
-                    : 'bg-cream-100 text-maroon-700/50'
+                const markedForDelete = deleteMode && weeksToDelete.has(week)
+                const style = markedForDelete
+                  ? 'bg-maroon-700 text-white ring-2 ring-maroon-900'
+                  : paid
+                    ? 'bg-emerald-500 text-white'
+                    : due
+                      ? 'bg-saffron-100 text-saffron-600 ring-1 ring-saffron-400'
+                      : 'bg-cream-100 text-maroon-700/50'
+
+                if (deleteMode && paid) {
+                  return (
+                    <button
+                      key={week}
+                      type="button"
+                      onClick={() => toggleWeekForDelete(week)}
+                      aria-pressed={markedForDelete}
+                      className={`flex aspect-square items-center justify-center rounded-lg text-xs font-bold transition ${style}`}
+                      title={`${week}`}
+                    >
+                      {markedForDelete ? `✕` : week}
+                    </button>
+                  )
+                }
+
                 return (
                   <div
                     key={week}
@@ -248,6 +329,18 @@ export default function MemberDetailPage() {
                 )
               })}
             </div>
+
+            {deleteMode && weeksToDelete.size > 0 && (
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteWeeks(true)}
+                disabled={deletingWeeks}
+                className="mt-4 min-h-12 w-full rounded-2xl bg-maroon-700 font-semibold text-white shadow-soft active:scale-[0.99] disabled:opacity-60"
+              >
+                🗑️ {t('payments.deleteSelectedWeeks', { count: weeksToDelete.size })}
+              </button>
+            )}
+
             <div className="mt-3 flex flex-wrap gap-4 text-xs text-maroon-700/80">
               <span className="flex items-center gap-1">
                 <span className="h-3 w-3 rounded bg-emerald-500" /> {t('members.legendPaid')}
@@ -277,6 +370,20 @@ export default function MemberDetailPage() {
         busy={busy}
         onConfirm={runAction}
         onCancel={() => setConfirm(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmDeleteWeeks}
+        title={t('payments.confirmDeleteWeeksTitle', { count: weeksToDelete.size, name })}
+        message={t('payments.confirmDeleteWeeksText', {
+          weeks: [...weeksToDelete].sort((a, b) => a - b).join(', '),
+        })}
+        confirmLabel={deletingWeeks ? t('payments.deleting') : t('payments.delete')}
+        cancelLabel={t('payments.cancel')}
+        danger
+        busy={deletingWeeks}
+        onConfirm={runDeleteSelectedWeeks}
+        onCancel={() => setConfirmDeleteWeeks(false)}
       />
     </div>
   )
