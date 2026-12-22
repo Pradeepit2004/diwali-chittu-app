@@ -36,8 +36,18 @@
   --color-cream-100: #fdf8ec;
   --color-cream-200: #f8efd9;
 
+  /* Unique Royal Peacock-Teal ledger palette for the Reports section */
+  --color-peacock-50: #eef8f7;
+  --color-peacock-100: #d5efec;
+  --color-peacock-200: #addfd9;
+  --color-peacock-600: #115e59;
+  --color-peacock-700: #0f4c54;
+  --color-peacock-800: #0d3540;
+  --color-peacock-900: #09232c;
+
   /* Soft card shadow (class: shadow-soft) */
   --shadow-soft: 0 6px 24px -8px rgb(74 15 35 / 0.18);
+  --shadow-ledger: 0 10px 28px -10px rgb(9 35 44 / 0.22);
 }
 
 @layer base {
